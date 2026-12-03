@@ -213,6 +213,9 @@ func (r *OBCluster) ValidateUpdate(old runtime.Object) (admission.Warnings, erro
 	if oldCluster.Spec.DeploymentMode != r.Spec.DeploymentMode {
 		return nil, errors.New("deploymentMode cannot be changed after creation")
 	}
+	if changedExcludeSysTenant(oldCluster, r) {
+		return nil, errors.New("excludeSysTenant cannot be changed for an existing zone")
+	}
 	if r.Spec.DeploymentMode == oceanbaseconst.DeploymentModeSharedStorage {
 		if oldCluster.Spec.OBServerTemplate.Image != r.Spec.OBServerTemplate.Image {
 			// Shared storage makes observer data external, but an image change still
@@ -310,6 +313,17 @@ func (r *OBCluster) ValidateUpdate(old runtime.Object) (admission.Warnings, erro
 	return nil, r.validateMutation()
 }
 
+func changedExcludeSysTenant(old, next *OBCluster) bool {
+	for _, before := range old.Spec.Topology {
+		for _, after := range next.Spec.Topology {
+			if before.Zone == after.Zone && before.ExcludeSysTenant != after.ExcludeSysTenant {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Newly added zones may choose their own monitor at creation.
 func changedMonitorSettings(old, next *OBCluster) bool {
 	for _, before := range old.Spec.Topology {
@@ -374,13 +388,20 @@ func (r *OBCluster) validateMutation() error {
 		allErrs = append(allErrs, field.Invalid(field.NewPath("spec").Child("topology"), r.Spec.Topology, "empty topology is not permitted"))
 	}
 
+	hasSysZone := false
 	for i := range r.Spec.Topology {
 		topo := &r.Spec.Topology[i]
+		if !topo.ExcludeSysTenant {
+			hasSysZone = true
+		}
 		if topo.K8sCluster != "" {
 			if err := validateK8sCluster(topo.K8sCluster); err != nil {
 				allErrs = append(allErrs, field.Invalid(field.NewPath("spec").Child("topology").Index(i).Child("k8sCluster"), topo.K8sCluster, err.Error()))
 			}
 		}
+	}
+	if len(r.Spec.Topology) > 0 && !hasSysZone {
+		allErrs = append(allErrs, field.Invalid(field.NewPath("spec").Child("topology"), r.Spec.Topology, "at least one zone must host the sys tenant"))
 	}
 
 	if r.Spec.OBServerTemplate.Storage.DataStorage.StorageClass == "" {

@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	apitypes "github.com/oceanbase/ob-operator/api/types"
 	"github.com/oceanbase/ob-operator/api/v1alpha1"
 	obcfg "github.com/oceanbase/ob-operator/internal/config/operator"
 	obconst "github.com/oceanbase/ob-operator/internal/const/oceanbase"
@@ -53,11 +54,12 @@ func (m *OBClusterManager) readyBootstrapZones(ctx context.Context, target strin
 	if err := reader.List(ctx, zones, inNamespace, byCluster); err != nil {
 		return nil, err
 	}
-	if len(zones.Items) == 0 || len(zones.Items) != len(m.OBCluster.Spec.Topology) {
+	bootstrapTopology := sysTenantTopology(m.OBCluster.Spec.Topology)
+	if len(zones.Items) == 0 || len(zones.Items) != len(bootstrapTopology) {
 		return nil, nil
 	}
-	expected := make(map[string]int, len(zones.Items))
-	for _, topology := range m.OBCluster.Spec.Topology {
+	expected := make(map[string]int, len(bootstrapTopology))
+	for _, topology := range bootstrapTopology {
 		expected[topology.Zone] = topology.Replica
 	}
 	servers := &v1alpha1.OBServerList{}
@@ -92,4 +94,14 @@ func (m *OBClusterManager) readyBootstrapZones(ctx context.Context, target strin
 		return nil, nil
 	}
 	return zones.DeepCopy().Items, nil
+}
+
+func sysTenantTopology(topology []apitypes.OBZoneTopology) []apitypes.OBZoneTopology {
+	zones := make([]apitypes.OBZoneTopology, 0, len(topology))
+	for _, zone := range topology {
+		if !zone.ExcludeSysTenant {
+			zones = append(zones, zone)
+		}
+	}
+	return zones
 }

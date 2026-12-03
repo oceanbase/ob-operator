@@ -152,6 +152,9 @@ func CreateOBZone(m *OBClusterManager) tasktypes.TaskError {
 	migrateAnnoVal, migrateAnnoExist := resourceutils.GetAnnotationField(m.OBCluster, oceanbaseconst.AnnotationsSourceClusterAddress)
 	deploymentMode := m.OBCluster.Spec.DeploymentMode
 	for _, zone := range m.OBCluster.Spec.Topology {
+		if m.OBCluster.Status.Status == clusterstatus.New && zone.ExcludeSysTenant {
+			continue
+		}
 		zoneName := m.generateZoneName(zone.Zone)
 		zoneExists := false
 		for _, zoneStatus := range m.OBCluster.Status.OBZoneStatus {
@@ -461,43 +464,63 @@ func FinishUpgrade(m *OBClusterManager) tasktypes.TaskError {
 	return resourceutils.ExecuteUpgradeScript(m.Ctx, m.Client, m.Logger, m.OBCluster, oceanbaseconst.UpgradePostScriptPath, "")
 }
 
+type sysTenantReplicaOperator interface {
+	GetPoolByName(ctx context.Context, poolName string) (*model.Pool, error)
+	AlterPool(ctx context.Context, poolParam *model.PoolParam) error
+	GetTenantByName(ctx context.Context, tenantName string) (*model.OBTenant, error)
+	SetTenant(ctx context.Context, tenantSQLParam model.TenantSQLParam) error
+	WaitTenantLocalityChangeFinished(ctx context.Context, tenantName string, timeoutSeconds int) error
+}
+
 func ModifySysTenantReplica(m *OBClusterManager) tasktypes.TaskError {
 	oceanbaseOperationManager, err := m.getOceanbaseOperationManager()
 	if err != nil {
 		return errors.Wrapf(err, "Failed to get operation manager of obcluster %s", m.OBCluster.Name)
 	}
-	desiredZones := make([]string, 0)
-	for _, obzone := range m.OBCluster.Spec.Topology {
+	return m.modifySysTenantReplica(oceanbaseOperationManager)
+}
+
+func (m *OBClusterManager) modifySysTenantReplica(op sysTenantReplicaOperator) error {
+	sysTopology := sysTenantTopology(m.OBCluster.Spec.Topology)
+	desiredZones := make([]string, 0, len(sysTopology))
+	for _, obzone := range sysTopology {
 		desiredZones = append(desiredZones, obzone.Zone)
 	}
-	// add zone to pool zone list
-	sysPool, err := oceanbaseOperationManager.GetPoolByName(m.Ctx, oceanbaseconst.SysTenantPool)
+	sysPool, err := op.GetPoolByName(m.Ctx, oceanbaseconst.SysTenantPool)
 	if err != nil {
 		return errors.Wrap(err, "Failed to get sys pool info")
 	}
-	zoneList := strings.Split(sysPool.ZoneList, ";")
+	zoneList := make([]string, 0)
+	for _, existingZone := range strings.Split(sysPool.ZoneList, ";") {
+		if existingZone != "" {
+			zoneList = append(zoneList, existingZone)
+		}
+	}
+	addedZone := false
 	for _, zone := range desiredZones {
 		found := false
-		for _, z := range zoneList {
-			if zone == z {
+		for _, existingZone := range zoneList {
+			if zone == existingZone {
 				found = true
 				break
 			}
 		}
 		if !found {
 			zoneList = append(zoneList, zone)
+			addedZone = true
 		}
 	}
-	m.Logger.Info("Modify sys pool's zone list", "zone list", zoneList)
-	err = oceanbaseOperationManager.AlterPool(m.Ctx, &model.PoolParam{
-		PoolName: oceanbaseconst.SysTenantPool,
-		ZoneList: zoneList,
-	})
-	if err != nil {
-		return errors.Wrapf(err, "Failed to modify sys pool's zone list to  %v", zoneList)
+	if addedZone {
+		m.Logger.Info("Modify sys pool's zone list", "zone list", zoneList)
+		err = op.AlterPool(m.Ctx, &model.PoolParam{
+			PoolName: oceanbaseconst.SysTenantPool,
+			ZoneList: zoneList,
+		})
+		if err != nil {
+			return errors.Wrapf(err, "Failed to modify sys pool's zone list to %v", zoneList)
+		}
 	}
-	// add locality one by one
-	sysTenant, err := oceanbaseOperationManager.GetTenantByName(m.Ctx, oceanbaseconst.SysTenant)
+	sysTenant, err := op.GetTenantByName(m.Ctx, oceanbaseconst.SysTenant)
 	if err != nil {
 		return errors.Wrap(err, "Failed to get sys tenant info")
 	}
@@ -505,8 +528,8 @@ func ModifySysTenantReplica(m *OBClusterManager) tasktypes.TaskError {
 	replicas := obutil.ConvertFromLocalityStr(locality)
 	for _, zone := range desiredZones {
 		found := false
-		for _, r := range replicas {
-			if zone == r.Zone {
+		for _, replica := range replicas {
+			if zone == replica.Zone {
 				found = true
 				break
 			}
@@ -519,51 +542,50 @@ func ModifySysTenantReplica(m *OBClusterManager) tasktypes.TaskError {
 			})
 			locality = obutil.ConvertToLocalityStr(replicas)
 			m.Logger.Info("Modify sys tenant's locality when add zone", "locality", locality)
-			err = oceanbaseOperationManager.SetTenant(m.Ctx, model.TenantSQLParam{
+			err = op.SetTenant(m.Ctx, model.TenantSQLParam{
 				TenantName: oceanbaseconst.SysTenant,
 				Locality:   locality,
 			})
 			if err != nil {
 				return errors.Wrapf(err, "Failed to set sys locality to %s", locality)
 			}
-			err = oceanbaseOperationManager.WaitTenantLocalityChangeFinished(m.Ctx, oceanbaseconst.SysTenant, obcfg.GetConfig().Time.LocalityChangeTimeoutSeconds)
+			err = op.WaitTenantLocalityChangeFinished(m.Ctx, oceanbaseconst.SysTenant, obcfg.GetConfig().Time.LocalityChangeTimeoutSeconds)
 			if err != nil {
 				return errors.Wrapf(err, "Locality change to %s not finished after timeout", locality)
 			}
 		}
 	}
-	// delete locality one by one
-	for _, r := range replicas {
+	for _, replica := range replicas {
 		found := false
 		for _, zone := range desiredZones {
-			if zone == r.Zone {
+			if zone == replica.Zone {
 				found = true
 				break
 			}
 		}
 		if !found {
-			newReplicas := obutil.OmitZoneFromReplicas(replicas, r.Zone)
+			newReplicas := obutil.OmitZoneFromReplicas(replicas, replica.Zone)
 			locality = obutil.ConvertToLocalityStr(newReplicas)
 			m.Logger.Info("Modify sys tenant's locality when deleting zone", "locality", locality)
-			err = oceanbaseOperationManager.SetTenant(m.Ctx, model.TenantSQLParam{
+			err = op.SetTenant(m.Ctx, model.TenantSQLParam{
 				TenantName: oceanbaseconst.SysTenant,
 				Locality:   locality,
 			})
 			if err != nil {
 				return errors.Wrapf(err, "Failed to set sys locality to %s", locality)
 			}
-			err = oceanbaseOperationManager.WaitTenantLocalityChangeFinished(m.Ctx, oceanbaseconst.SysTenant, obcfg.GetConfig().Time.LocalityChangeTimeoutSeconds)
+			err = op.WaitTenantLocalityChangeFinished(m.Ctx, oceanbaseconst.SysTenant, obcfg.GetConfig().Time.LocalityChangeTimeoutSeconds)
 			if err != nil {
 				return errors.Wrapf(err, "Locality change to %s not finished after timeout", locality)
 			}
+			replicas = newReplicas
 		}
 	}
-	// delete zone from pool zone list
-	newZoneList := make([]string, 0)
+	newZoneList := make([]string, 0, len(zoneList))
 	for _, zone := range zoneList {
 		found := false
-		for _, z := range desiredZones {
-			if zone == z {
+		for _, desiredZone := range desiredZones {
+			if zone == desiredZone {
 				found = true
 				break
 			}
@@ -572,11 +594,14 @@ func ModifySysTenantReplica(m *OBClusterManager) tasktypes.TaskError {
 			newZoneList = append(newZoneList, zone)
 		}
 	}
-	m.Logger.Info("Modify sys pool's zone list when delete zone", "zone list", newZoneList)
-	return oceanbaseOperationManager.AlterPool(m.Ctx, &model.PoolParam{
-		PoolName: oceanbaseconst.SysTenantPool,
-		ZoneList: newZoneList,
-	})
+	if len(newZoneList) != len(zoneList) {
+		m.Logger.Info("Modify sys pool's zone list when delete zone", "zone list", newZoneList)
+		return op.AlterPool(m.Ctx, &model.PoolParam{
+			PoolName: oceanbaseconst.SysTenantPool,
+			ZoneList: newZoneList,
+		})
+	}
+	return nil
 }
 
 func RestoreEssentialParameters(m *OBClusterManager) tasktypes.TaskError {
