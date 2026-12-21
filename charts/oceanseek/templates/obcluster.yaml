@@ -46,5 +46,14 @@ spec:
       replica: {{ .replica }}
       {{- include "oceanseek.zoneScheduling" (dict "root" $ "zone" .) | nindent 6 }}
     {{- end }}
-  parameters: {{ toYaml .Values.observer.parameters | nindent 4 }}
+  {{- /* Older shared Operators derive 4 from the default 10Gi log PVC. Leave other sizes to the Operator. */}}
+  {{- $parameters := .Values.observer.parameters }}
+  {{- $hasCount := false }}
+  {{- range $parameters }}
+    {{- if eq .name "max_syslog_file_count" }}{{ $hasCount = true }}{{ end }}
+  {{- end }}
+  {{- if and (eq .Values.observer.logSize "10Gi") (not $hasCount) }}
+    {{- $parameters = append $parameters (dict "name" "max_syslog_file_count" "value" "5") }}
+  {{- end }}
+  parameters: {{ toYaml $parameters | nindent 4 }}
 {{- end }}

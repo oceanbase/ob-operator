@@ -132,3 +132,20 @@ func TestCheckAndCreateUserSecretsReportsReadFailure(t *testing.T) {
 		t.Fatal("must not create after a read failure")
 	}
 }
+
+func TestScenarioSyslogQuota(t *testing.T) {
+	for _, tc := range []struct {
+		mode, name string
+		apply      bool
+	}{
+		{"shared_storage", "max_syslog_file_count", false},
+		{"shared_storage", "MAX_SYSLOG_FILE_COUNT", false},
+		{"shared_storage", "syslog_level", true},
+		{"normal", "max_syslog_file_count", true},
+		{"", "max_syslog_file_count", true},
+	} {
+		if got := shouldApplyScenarioParameter(tc.mode, tc.name); got != tc.apply {
+			t.Errorf("mode %q parameter %q: apply = %v, want %v", tc.mode, tc.name, got, tc.apply)
+		}
+	}
+}

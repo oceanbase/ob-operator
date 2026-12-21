@@ -977,6 +977,12 @@ func AnnotateOBCluster(m *OBClusterManager) tasktypes.TaskError {
 	return nil
 }
 
+// Shared storage splits this quota with libpalf. Only OBParameter should
+// reconcile it, since scenario defaults can run after the quota is applied.
+func shouldApplyScenarioParameter(deploymentMode, name string) bool {
+	return deploymentMode != oceanbaseconst.DeploymentModeSharedStorage || !strings.EqualFold(name, "max_syslog_file_count")
+}
+
 func OptimizeClusterByScenario(m *OBClusterManager) tasktypes.TaskError {
 	// start a job to read optimize parameters, ignore errors, only proceed with valid outputs and ignore the errors
 	m.Logger.Info("Start to optimize obcluster parameters")
@@ -999,6 +1005,9 @@ func OptimizeClusterByScenario(m *OBClusterManager) tasktypes.TaskError {
 		}
 		return m.withInitializationClient(tOptimizeClusterByScenario, func(conn *operation.OceanbaseOperationManager, _ string) error {
 			for _, parameter := range optimizeConfig.Parameters {
+				if !shouldApplyScenarioParameter(m.OBCluster.Spec.DeploymentMode, parameter.Name) {
+					continue
+				}
 				m.Logger.Info("Set parameter %s to %s", parameter.Name, converter.ConvertFloat(parameter.Value))
 				if err := conn.SetParameter(m.Ctx, parameter.Name, converter.ConvertFloat(parameter.Value), nil); err != nil {
 					m.Logger.Error(err, "Failed to set parameter")
