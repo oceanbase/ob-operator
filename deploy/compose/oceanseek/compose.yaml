@@ -5,7 +5,7 @@ name: ${COMPOSE_PROJECT_NAME:-oceanseek}
 # A complete per-image reference always takes precedence (including @sha256 digests).
 x-bootstrap-image: &bootstrap-image ${BOOTSTRAP_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/oceanseek-bootstrap:0.1.0}
 x-logservice: &logservice
-  image: ${LOGSERVICE_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/logservice:1.3.3-152026112014}
+  image: ${LOGSERVICE_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/logservice:1.3.4-32026121814}
   platform: ${OCEANSEEK_PLATFORM:-linux/amd64}
   entrypoint: ["/opt/oceanseek/logservice-entrypoint.sh"]
   restart: unless-stopped
@@ -134,7 +134,7 @@ services:
         ipv4_address: ${LOGSERVICE_IP_3:-198.18.52.13}
 
   logservice-bootstrap:
-    image: ${LOGSERVICE_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/logservice:1.3.3-152026112014}
+    image: ${LOGSERVICE_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/logservice:1.3.4-32026121814}
     platform: ${OCEANSEEK_PLATFORM:-linux/amd64}
     entrypoint: ["/opt/oceanseek/logservice-bootstrap.sh"]
     user: "0:0"
@@ -162,7 +162,7 @@ services:
     logging: *bounded-logging
 
   observer:
-    image: ${OBSERVER_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/oceanseek:4.6.3.0-482026112114}
+    image: ${OBSERVER_IMAGE:-${IMAGE_REGISTRY:-${OCEANBASE_IMAGE_REGISTRY:-quay.io/oceanbase}}/oceanseek:4.6.3.1-22026121814}
     platform: ${OCEANSEEK_PLATFORM:-linux/amd64}
     entrypoint: ["/opt/oceanseek/observer-entrypoint.sh"]
     restart: unless-stopped

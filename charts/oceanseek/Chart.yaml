@@ -2,8 +2,8 @@ apiVersion: v2
 name: oceanseek
 description: OceanSeek optional bundled with ob-operator, Dashboard and MinIO
 type: application
-version: 1.0.0
-appVersion: "4.6.3.0-482026112114"
+version: 1.0.1
+appVersion: "4.6.3.1-22026121814"
 dependencies:
 - name: ob-operator
   alias: operator
