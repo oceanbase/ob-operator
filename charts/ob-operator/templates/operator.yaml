@@ -1056,6 +1056,10 @@ spec:
                               type: array
                           type: object
                       type: object
+                    excludeSysTenant:
+                      description: ExcludeSysTenant omits this zone from bootstrap
+                        and sys tenant replica placement.
+                      type: boolean
                     k8sCluster:
                       type: string
                     monitor:
@@ -6203,6 +6207,10 @@ spec:
                                       type: array
                                   type: object
                               type: object
+                            excludeSysTenant:
+                              description: ExcludeSysTenant omits this zone from bootstrap
+                                and sys tenant replica placement.
+                              type: boolean
                             k8sCluster:
                               type: string
                             monitor:
@@ -9721,6 +9729,10 @@ spec:
                               type: array
                           type: object
                       type: object
+                    excludeSysTenant:
+                      description: ExcludeSysTenant omits this zone from bootstrap
+                        and sys tenant replica placement.
+                      type: boolean
                     k8sCluster:
                       type: string
                     monitor:
@@ -24148,6 +24160,10 @@ spec:
                             type: array
                         type: object
                     type: object
+                  excludeSysTenant:
+                    description: ExcludeSysTenant omits this zone from bootstrap and
+                      sys tenant replica placement.
+                    type: boolean
                   k8sCluster:
                     type: string
                   monitor:
