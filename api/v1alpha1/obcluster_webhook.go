@@ -98,6 +98,9 @@ func (r *OBCluster) Default() {
 		// observer has 4 types of log and one logfile limits at 256M considering about wf, maximum of 2G will be occupied for 1 syslog count
 		maxSysLogFileCount = logSize * int64(obcfg.GetConfig().Resource.DefaultLogPercent) / oceanbaseconst.GigaConverter / 100 / 2
 	}
+	if r.Spec.DeploymentMode == oceanbaseconst.DeploymentModeSharedStorage {
+		maxSysLogFileCount = max(maxSysLogFileCount, oceanbaseconst.MinSharedStorageSyslogFileCount)
+	}
 	parameterMap["max_syslog_file_count"] = apitypes.Parameter{
 		Name:  "max_syslog_file_count",
 		Value: fmt.Sprintf("%d", maxSysLogFileCount),
