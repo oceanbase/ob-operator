@@ -92,11 +92,21 @@ func TestNativeHelmUpgradeKeepsOriginalCRURLs(t *testing.T) {
 	api, config := retainedCredentials(t)
 	lsURL := "s3://qa-logs?host=http://192.0.2.77:9000&s3_region=us-east-1"
 	obURL := "s3://qa-data?host=http://192.0.2.77:9000&s3_region=us-east-1"
-	api.crs = map[string]interface{}{
-		"/apis/oceanbase.oceanbase.com/v1alpha1/namespaces/qa-ns/oblogserviceclusters/qa-ls": map[string]interface{}{"apiVersion": "oceanbase.oceanbase.com/v1alpha1", "kind": "OBLogServiceCluster", "metadata": map[string]string{"name": "qa-ls", "namespace": "qa-ns"}, "spec": map[string]interface{}{"objectStoreUrl": map[string]string{"bucketURL": lsURL}}},
-		"/apis/oceanbase.oceanbase.com/v1alpha1/namespaces/qa-ns/obclusters/qa-ob":           map[string]interface{}{"apiVersion": "oceanbase.oceanbase.com/v1alpha1", "kind": "OBCluster", "metadata": map[string]string{"name": "qa-ob", "namespace": "qa-ns"}, "spec": map[string]interface{}{"sharedStorageInfo": map[string]string{"bucketURL": obURL}}},
+	images := map[string]interface{}{
+		"observer":   map[string]string{"image": "registry.example.invalid/observer:old"},
+		"logService": map[string]string{"image": "registry.example.invalid/logservice:old"},
 	}
-	output, err := renderRetained(t, config, map[string]interface{}{})
+	api.crs = map[string]interface{}{
+		"/apis/oceanbase.oceanbase.com/v1alpha1/namespaces/qa-ns/oblogserviceclusters/qa-ls": map[string]interface{}{"apiVersion": "oceanbase.oceanbase.com/v1alpha1", "kind": "OBLogServiceCluster", "metadata": map[string]string{"name": "qa-ls", "namespace": "qa-ns"}, "spec": map[string]interface{}{"logService": images["logService"], "objectStoreUrl": map[string]string{"bucketURL": lsURL}}},
+		"/apis/oceanbase.oceanbase.com/v1alpha1/namespaces/qa-ns/obclusters/qa-ob":           map[string]interface{}{"apiVersion": "oceanbase.oceanbase.com/v1alpha1", "kind": "OBCluster", "metadata": map[string]string{"name": "qa-ob", "namespace": "qa-ns"}, "spec": map[string]interface{}{"observer": images["observer"], "sharedStorageInfo": map[string]string{"bucketURL": obURL}}},
+	}
+	for _, pinned := range []string{"observer", "logService"} {
+		output, err := renderRetained(t, config, map[string]interface{}{pinned: images[pinned]})
+		if err == nil || !strings.Contains(output, "In-place database image upgrades are unsupported") {
+			t.Fatalf("expected an image change to be rejected with only %s pinned, got %v", pinned, err)
+		}
+	}
+	output, err := renderRetained(t, config, images)
 	if err != nil {
 		t.Fatal(err, output)
 	}
