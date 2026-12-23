@@ -395,7 +395,8 @@ func TestDatabaseMonitor(t *testing.T) {
 
 func TestObserverSyslogFileCount(t *testing.T) {
 	for _, tc := range []struct{ name, size, override, want string }{
-		{"default", "10Gi", "", "5"},
+		// Let the webhook set defaults without replacing an existing CR's parameter list.
+		{"operator sizes default volume", "10Gi", "", ""},
 		{"preserve explicit", "10Gi", "12", "12"},
 		{"operator sizes larger volumes", "20Gi", "", ""},
 	} {

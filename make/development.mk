@@ -36,7 +36,7 @@ test-package:
 
 .PHONY: test-internal
 test-internal:
-	go test -p $(PROCESSOR) -v ./internal/cmds/... ./internal/config/...
+	go test -p $(PROCESSOR) -v ./internal/cmds/... ./internal/config/... ./internal/resource/obcluster
 
 REPORT_PORT ?= 8480
 

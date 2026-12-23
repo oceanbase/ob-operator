@@ -171,6 +171,9 @@ Actual per-side overrides are immutable, including after uninstall/reinstall. */
 {{- end -}}
 {{- $existingLS := (include "oceanseek.lookupResource" (dict "root" . "kind" "OBLogServiceCluster" "name" (printf "%s-ls" .Release.Name)) | fromJson) -}}
 {{- $existingOB := (include "oceanseek.lookupResource" (dict "root" . "kind" "OBCluster" "name" (printf "%s-ob" .Release.Name)) | fromJson) -}}
+{{- if or (and $existingOB (ne $existingOB.spec.observer.image .Values.observer.image)) (and $existingLS (ne $existingLS.spec.logService.image .Values.logService.image)) -}}
+{{- fail "In-place database image upgrades are unsupported. Set observer.image and logService.image to their existing values before upgrading the chart." -}}
+{{- end -}}
 {{- $classes := include "oceanseek.databaseVolumeClasses" . | fromJson -}}
 {{- $volumes := list
   (dict "resource" $existingOB "component" "observer" "volume" "dataStorage" "expected" $classes.observerData)
