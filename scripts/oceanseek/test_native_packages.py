@@ -237,7 +237,8 @@ class ReleaseContractTests(unittest.TestCase):
             self.assertEqual(values['dashboard']['image'], registry + '/example/oceanbase-dashboard:4.5.6')
             self.assertEqual(values['prerequisites']['image'], registry + '/example/oceanbase-helper:7.8.9')
             self.assertEqual(values['dashboard']['inspection']['oceanbaseHelper']['image'], values['prerequisites']['image'])
-            self.assertEqual(values['observer']['image'], registry + '/oceanbase/oceanseek:4.6.3.0-482026112114')
+            self.assertEqual(values['observer']['image'], registry + '/oceanbase/oceanseek:4.6.3.1-22026121814')
+            self.assertEqual(values['logService']['image'], registry + '/oceanbase/logservice:1.3.4-32026121814')
 
     def test_lock_role_swap_is_rejected(self):
         a, b = self.lock['images'][:2]

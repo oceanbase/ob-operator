@@ -392,3 +392,34 @@ func TestDatabaseMonitor(t *testing.T) {
 		})
 	}
 }
+
+func TestObserverSyslogFileCount(t *testing.T) {
+	for _, tc := range []struct{ name, size, override, want string }{
+		// Let the webhook set defaults without replacing an existing CR's parameter list.
+		{"operator sizes default volume", "10Gi", "", ""},
+		{"preserve explicit", "10Gi", "12", "12"},
+		{"operator sizes larger volumes", "20Gi", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			observer := map[string]interface{}{"logSize": tc.size}
+			if tc.override != "" {
+				observer["parameters"] = []manifest{{"name": "max_syslog_file_count", "value": tc.override}}
+			}
+			docs, output, err := render(t, map[string]interface{}{"observer": observer})
+			if err != nil {
+				t.Fatalf("render: %v\n%s", err, output)
+			}
+			params := field(find(t, docs, "OBCluster", "qa-ob"), "spec", "parameters").([]interface{})
+			var counts []string
+			for _, param := range params {
+				p := param.(manifest)
+				if p["name"] == "max_syslog_file_count" {
+					counts = append(counts, p["value"].(string))
+				}
+			}
+			if strings.Join(counts, ",") != tc.want {
+				t.Fatalf("got counts %v, want %q", counts, tc.want)
+			}
+		})
+	}
+}

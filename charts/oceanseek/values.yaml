@@ -169,7 +169,7 @@ initialization:
 logService:
   clusterId: 1001
   # Set to a registry image available to your cluster. Do not use latest.
-  image: quay.io/oceanbase/logservice:1.3.3-152026112014
+  image: quay.io/oceanbase/logservice:1.3.4-32026121814
   resource: {cpu: "2", memory: 4Gi}
   # Test profile: 20Gi total PVC capacity per LogService (10Gi store + 10Gi logs).
   storeSize: 10Gi
@@ -191,7 +191,7 @@ monitor:
 
 observer:
   clusterId: 1002
-  image: quay.io/oceanbase/oceanseek:4.6.3.0-482026112114
+  image: quay.io/oceanbase/oceanseek:4.6.3.1-22026121814
   resource: {cpu: "3", memory: 10Gi}
   # Test profile: 50Gi total PVC capacity (40Gi data + 10Gi logs).
   # Fresh installs only; preserve existing PVC sizes on upgrades (no shrinking).
@@ -211,6 +211,7 @@ observer:
 
 # The published Chart enables and supplies its bundled prerequisite payload.
 operator:
+  image: quay.io/oceanbase/ob-operator:2.4.1
   enabled: true
   sharedBootstrap: true
   kubeRbacProxyImage: quay.io/brancz/kube-rbac-proxy:v0.13.1

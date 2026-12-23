@@ -78,6 +78,6 @@ jobs:
       - name: Check default Helm installation and shared images
         run: >-
           go test -count=1 ./charts/oceanseek
-          -run '^(TestSharedDatabaseImagesMatchCompose|TestPackagedSourceQuickstartWithReleaseImages|TestDefaultSizingMatchesSingleNodeProfile|TestDashboard.*|TestManualHelmNotesReflectStage|TestNative.*|TestStorageFailureDiagnostics|TestExternal.*|TestInitialization.*)$'
+          -run '^(TestObserverSyslogFileCount|TestSharedDatabaseImagesMatchCompose|TestPackagedSourceQuickstartWithReleaseImages|TestDefaultSizingMatchesSingleNodeProfile|TestDashboard.*|TestManualHelmNotesReflectStage|TestNative.*|TestStorageFailureDiagnostics|TestExternal.*|TestInitialization.*)$'
       - name: Check Helm failure guidance and access context
         run: python -m unittest discover -s scripts/oceanseek -p test_install_access.py -v

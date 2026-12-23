@@ -8,12 +8,29 @@ Install from the public Helm repository
 On a fresh Kubernetes 1.33–1.36 cluster with a working local-path StorageClass,
 cluster administrator permissions and access to the release images, run:
 
-  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.0 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
+  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.1 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
 
 The package registers the CRDs, starts cert-manager, then starts the ob-operator
 subchart in oceanbase-system. Each webhook must be ready before the next stage.
 To use an existing compatible Operator and cert-manager, append
 --skip-crds --set operator.enabled=false (skip-operator=true is also supported).
+
+Upgrading an existing release to chart 1.0.1
+--------------------------------------------
+The new Observer and LogService images are for fresh installations. In-place
+database image upgrades are unsupported. For a chart-only upgrade, keep your
+original values and pin both images to the exact references in the live CRs.
+For the release and namespace above, read them with:
+
+  kubectl -n oceanseek get obcluster oceanseek-ob -o jsonpath='{.spec.observer.image}{"\n"}'
+  kubectl -n oceanseek get oblogservicecluster oceanseek-ls -o jsonpath='{.spec.logService.image}{"\n"}'
+
+Set observer.image and logService.image to those values before running Helm.
+The complete shared-storage logging fix requires Operator 2.4.1 and the new
+Observer image with helper 2.4.1. Helm leaves an existing Operator in place.
+Have its owner upgrade it separately. The Operator defaults the count to at
+least five on creation. A chart-only upgrade does not migrate saved counts.
+Check max_syslog_file_count on existing databases and review any value below five.
 
 Source checkout and public registries
 ------------------------------------

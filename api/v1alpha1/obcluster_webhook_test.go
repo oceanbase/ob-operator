@@ -13,6 +13,8 @@ See the Mulan PSL v2 for more details.
 package v1alpha1
 
 import (
+	"testing"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -247,3 +249,32 @@ var _ = Describe("Test OBCluster Webhook", Label("webhook"), func() {
 		Expect(k8sClient.Delete(ctx, cluster)).Should(Succeed())
 	})
 })
+
+func TestSyslogFileCountDefaults(t *testing.T) {
+	for _, tc := range []struct{ name, mode, size, override, want string }{
+		{"classic", oceanbaseconst.DeploymentModeNormal, "10Gi", "", "4"},
+		{"legacy", "", "10Gi", "", "4"},
+		{"shared", oceanbaseconst.DeploymentModeSharedStorage, "10Gi", "", "5"},
+		{"larger disk", oceanbaseconst.DeploymentModeSharedStorage, "20Gi", "", "8"},
+		{"explicit", oceanbaseconst.DeploymentModeSharedStorage, "10Gi", "12", "12"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cluster := newOBCluster("syslog", 1, 1)
+			cluster.Spec.DeploymentMode = tc.mode
+			cluster.Spec.OBServerTemplate.Storage.LogStorage.Size = resource.MustParse(tc.size)
+			if tc.override != "" {
+				cluster.Spec.Parameters = []apitypes.Parameter{{Name: "max_syslog_file_count", Value: tc.override}}
+			}
+			cluster.Default()
+			var counts []string
+			for _, p := range cluster.Spec.Parameters {
+				if p.Name == "max_syslog_file_count" {
+					counts = append(counts, p.Value)
+				}
+			}
+			if len(counts) != 1 || counts[0] != tc.want {
+				t.Fatalf("got %v, want a single count of %s", counts, tc.want)
+			}
+		})
+	}
+}

@@ -22,6 +22,9 @@ const (
 	DefaultMemoryLimitPercent = 90
 )
 
+// Shared storage assigns floor(20% of the file count) to libpalf.
+const MinSharedStorageSyslogFileCount = 5
+
 const (
 	GigaConverter = 1 << 30
 	MegaConverter = 1 << 20

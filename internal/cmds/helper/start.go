@@ -23,6 +23,7 @@ import (
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 
+	oceanbaseconst "github.com/oceanbase/ob-operator/internal/const/oceanbase"
 	"github.com/oceanbase/ob-operator/pkg/helper"
 )
 
@@ -150,8 +151,8 @@ func startOBServerWithParam() error {
 
 	var optStr string
 	dataDir := fmt.Sprintf("%s/store", DefaultHomePath)
-	if deployMode == "shared_storage" {
-		optStr = fmt.Sprintf("cpu_count=%s,datafile_size=%s,enable_syslog_recycle=true,max_syslog_file_count=4", cpuCountOpt, datafileSizeOpt)
+	if deployMode == oceanbaseconst.DeploymentModeSharedStorage {
+		optStr = fmt.Sprintf("cpu_count=%s,datafile_size=%s,enable_syslog_recycle=true,max_syslog_file_count=%d", cpuCountOpt, datafileSizeOpt, oceanbaseconst.MinSharedStorageSyslogFileCount)
 		dataDir = DefaultDataFilePath
 	} else {
 		optStr = fmt.Sprintf("cpu_count=%s,datafile_size=%s,log_disk_size=%s,enable_syslog_recycle=true,max_syslog_file_count=4", cpuCountOpt, datafileSizeOpt, logDiskSizeOpt)

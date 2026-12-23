@@ -410,8 +410,8 @@ func TestImageRegistrySelection(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			services := renderComposeEnvironment(t, tc.env, tc.file, tc.explicit)
 			expected := map[string]string{
-				"observer":         "quay.io/oceanbase/oceanseek:4.6.3.0-482026112114",
-				"logservice-1":     "quay.io/oceanbase/logservice:1.3.3-152026112014",
+				"observer":         "quay.io/oceanbase/oceanseek:4.6.3.1-22026121814",
+				"logservice-1":     "quay.io/oceanbase/logservice:1.3.4-32026121814",
 				"minio":            "quay.io/oceanbase/minio:RELEASE.2025-10-15T17-29-55Z",
 				"minio-init":       "quay.io/oceanbase/mc:RELEASE.2025-08-13T08-35-41Z",
 				"credentials-init": "quay.io/oceanbase/oceanseek-bootstrap:0.1.0",
