@@ -211,6 +211,7 @@ observer:
 
 # The published Chart enables and supplies its bundled prerequisite payload.
 operator:
+  image: quay.io/oceanbase/ob-operator:2.4.1
   enabled: true
   sharedBootstrap: true
   kubeRbacProxyImage: quay.io/brancz/kube-rbac-proxy:v0.13.1
