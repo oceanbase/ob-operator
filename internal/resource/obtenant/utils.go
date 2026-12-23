@@ -374,19 +374,39 @@ func (m *OBTenantManager) generateStatusPoolList(pools []v1alpha1.ResourcePoolSt
 	return poolList
 }
 
+const primaryZoneRandom = "RANDOM"
+
+func isFullReplicaType(replicaType *v1alpha1.LocalityType) bool {
+	if replicaType == nil || !replicaType.IsActive {
+		return false
+	}
+	return strings.EqualFold(replicaType.Name, "FULL") || strings.EqualFold(replicaType.Name, "F")
+}
+
 func (m *OBTenantManager) generateSpecPrimaryZone(pools []v1alpha1.ResourcePoolSpec) string {
 	var primaryZone string
-	zoneMap := make(map[int][]string, 0)
+	zoneMap := make(map[int][]string)
 	var priorityList []int
+	activePoolCount := 0
+	fullPoolCount := 0
 	for _, pool := range pools {
-		if pool.Type.IsActive {
-			zones := zoneMap[pool.Priority]
-			zones = append(zones, pool.Zone)
-			zoneMap[pool.Priority] = zones
+		if pool.Type == nil || !pool.Type.IsActive {
+			continue
 		}
+		activePoolCount++
+		if !isFullReplicaType(pool.Type) {
+			continue
+		}
+		fullPoolCount++
+		zones := zoneMap[pool.Priority]
+		zones = append(zones, pool.Zone)
+		zoneMap[pool.Priority] = zones
 	}
-	for k := range zoneMap {
-		priorityList = append(priorityList, k)
+	if activePoolCount > 1 && fullPoolCount <= 1 {
+		return primaryZoneRandom
+	}
+	for priority := range zoneMap {
+		priorityList = append(priorityList, priority)
 	}
 	sort.Sort(sort.Reverse(sort.IntSlice(priorityList)))
 	for _, priority := range priorityList {
@@ -397,18 +417,21 @@ func (m *OBTenantManager) generateSpecPrimaryZone(pools []v1alpha1.ResourcePoolS
 }
 
 func (m *OBTenantManager) generateStatusPrimaryZone(pools []v1alpha1.ResourcePoolStatus) string {
+	if m.OBTenant != nil && strings.EqualFold(strings.TrimSpace(m.OBTenant.Status.TenantRecordInfo.PrimaryZone), primaryZoneRandom) {
+		return primaryZoneRandom
+	}
 	var primaryZone string
-	zoneMap := make(map[int][]string, 0)
+	zoneMap := make(map[int][]string)
 	var priorityList []int
 	for _, pool := range pools {
-		if pool.Type.IsActive {
+		if isFullReplicaType(pool.Type) {
 			zones := zoneMap[pool.Priority]
 			zones = append(zones, pool.ZoneList)
 			zoneMap[pool.Priority] = zones
 		}
 	}
-	for k := range zoneMap {
-		priorityList = append(priorityList, k)
+	for priority := range zoneMap {
+		priorityList = append(priorityList, priority)
 	}
 	sort.Sort(sort.Reverse(sort.IntSlice(priorityList)))
 	for _, priority := range priorityList {
@@ -449,8 +472,12 @@ func (m *OBTenantManager) generateStatusTypeMapFromLocalityStr(locality string) 
 }
 
 func (m *OBTenantManager) generateStatusPriorityMap(primaryZone string) map[string]int {
-	priorityMap := make(map[string]int, 0)
-	cutZones := strings.Split(primaryZone, ";")
+	priorityMap := make(map[string]int)
+	trimmedPrimaryZone := strings.TrimSpace(primaryZone)
+	if trimmedPrimaryZone == "" || strings.EqualFold(trimmedPrimaryZone, primaryZoneRandom) {
+		return priorityMap
+	}
+	cutZones := strings.Split(trimmedPrimaryZone, ";")
 	priority := len(cutZones)
 	for _, cutZone := range cutZones {
 		zoneList := strings.Split(cutZone, ",")
