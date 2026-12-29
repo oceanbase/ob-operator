@@ -128,7 +128,7 @@ class HelmSourceProvenanceTests(unittest.TestCase):
             dashboard = resources['Deployment', 'sample', 'oceanbase-dashboard-sample']
             init = dashboard['spec']['template']['spec']['initContainers']
             owner = next(c for c in init if c['name'] == 'prometheus-storage-owner-init')
-            cleanup = resources['CronJob', 'sample', 'oceanbase-dashboard-sample-cleanup']
+            cleanup = resources['CronJob', None, 'sample-cleanup']
             cleanup_pod = cleanup['spec']['jobTemplate']['spec']['template']['spec']
             cleaner = next(c for c in cleanup_pod['containers'] if c['name'] == 'cleanup')
             job = resources['Job', 'sample', 'sample-readiness']
