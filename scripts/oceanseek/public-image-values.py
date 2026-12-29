@@ -41,6 +41,7 @@ def main():
     overrides['prerequisites'] = {'image': helper}
     overrides['dashboard'] = {
         'image': publisher + '/oceanbase-dashboard:' + args.dashboard_version,
+        'utilityImage': helper,
         'inspection': {'oceanbaseHelper': {'image': helper}},
     }
     print(json.dumps(overrides, indent=2))
