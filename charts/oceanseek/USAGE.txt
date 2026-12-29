@@ -8,15 +8,19 @@ Install from the public Helm repository
 On a fresh Kubernetes 1.33–1.36 cluster with a working local-path StorageClass,
 cluster administrator permissions and access to the release images, run:
 
-  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.1 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
+  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.2 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
 
 The package registers the CRDs, starts cert-manager, then starts the ob-operator
 subchart in oceanbase-system. Each webhook must be ready before the next stage.
 To use an existing compatible Operator and cert-manager, append
 --skip-crds --set operator.enabled=false (skip-operator=true is also supported).
 
-Upgrading an existing release to chart 1.0.1
+Upgrading an existing release to chart 1.0.2
 --------------------------------------------
+The Dashboard now uses the OceanBase helper for Prometheus volume ownership
+and report cleanup. If reusing values from 1.0.0 or 1.0.1, remove any obsolete
+BusyBox digest from dashboard.utilityImage or set it to a compatible mirror.
+
 The new Observer and LogService images are for fresh installations. In-place
 database image upgrades are unsupported. For a chart-only upgrade, keep your
 original values and pin both images to the exact references in the live CRs.

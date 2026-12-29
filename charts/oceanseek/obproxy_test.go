@@ -126,18 +126,25 @@ func TestOBProxyAbsentBeforeClusterAndSingleReplica(t *testing.T) {
 
 func TestOBProxyReusesExistingAccountAndDoesNotReseed(t *testing.T) {
 	api, config := retainedCredentials(t)
+	observer := map[string]string{"image": "registry.example.invalid/observer:old"}
 	api.crs = map[string]interface{}{
 		"/apis/oceanbase.oceanbase.com/v1alpha1/namespaces/qa-ns/obclusters/qa-ob": map[string]interface{}{
 			"apiVersion": "oceanbase.oceanbase.com/v1alpha1", "kind": "OBCluster",
 			"metadata": map[string]string{"name": "qa-ob", "namespace": "qa-ns"},
-			"spec":     map[string]interface{}{"userSecrets": map[string]string{"proxyro": "operator-proxyro"}, "sharedStorageInfo": map[string]string{"bucketURL": "s3://qa-data?host=http://192.0.2.77:9000&s3_region=us-east-1"}},
+			"spec": map[string]interface{}{
+				"observer":          observer,
+				"userSecrets":       map[string]string{"proxyro": "operator-proxyro"},
+				"sharedStorageInfo": map[string]string{"bucketURL": "s3://qa-data?host=http://192.0.2.77:9000&s3_region=us-east-1"},
+			},
 		},
 	}
 	encodedPassword := base64.StdEncoding.EncodeToString([]byte(rand.Text()))
 	api.secrets["operator-proxyro"] = map[string]string{"password": encodedPassword}
 	api.secrets["qa-proxysys"] = map[string]string{"password": encodedPassword}
+	values := map[string]interface{}{"observer": observer, "dashboard": map[string]bool{"enabled": false}}
 	for _, enabled := range []bool{true, false, true} {
-		output, err := renderRetained(t, config, map[string]interface{}{"obproxy": map[string]interface{}{"enabled": enabled}, "dashboard": map[string]interface{}{"enabled": false}})
+		values["obproxy"] = map[string]bool{"enabled": enabled}
+		output, err := renderRetained(t, config, values)
 		if err != nil {
 			t.Fatal(err, output)
 		}
@@ -151,7 +158,7 @@ func TestOBProxyReusesExistingAccountAndDoesNotReseed(t *testing.T) {
 	api.mu.Lock()
 	delete(api.secrets, "operator-proxyro")
 	api.mu.Unlock()
-	output, err := renderRetained(t, config, map[string]interface{}{"dashboard": map[string]interface{}{"enabled": false}})
+	output, err := renderRetained(t, config, values)
 	if err == nil || !strings.Contains(output, "proxyro Secret is missing") {
 		t.Fatal("missing existing credentials must fail without reset", err, output)
 	}

@@ -125,11 +125,18 @@ class HelmSourceProvenanceTests(unittest.TestCase):
                             int(operator['metadata']['annotations']['helm.sh/hook-weight']))
             self.assertIn(('Certificate', 'oceanbase-system', 'oceanbase-serving-cert'), resources)
             self.assertIn(('OBCluster', 'sample', 'sample-ob'), resources)
-            self.assertIn(('Deployment', 'sample', 'oceanbase-dashboard-sample'), resources)
+            dashboard = resources['Deployment', 'sample', 'oceanbase-dashboard-sample']
+            init = dashboard['spec']['template']['spec']['initContainers']
+            owner = next(c for c in init if c['name'] == 'prometheus-storage-owner-init')
+            cleanup = resources['CronJob', None, 'sample-cleanup']
+            cleanup_pod = cleanup['spec']['jobTemplate']['spec']['template']['spec']
+            cleaner = next(c for c in cleanup_pod['containers'] if c['name'] == 'cleanup')
             job = resources['Job', 'sample', 'sample-readiness']
             proxy = resources['Deployment', 'sample', 'sample-obproxy']
             readiness = job['spec']['template']['spec']['containers'][0]
             discovery = proxy['spec']['template']['spec']['initContainers'][0]
+            for utility in (owner, cleaner):
+                self.assertEqual(utility['image'], readiness['image'])
             for container in (readiness, discovery):
                 self.assertEqual(container['image'], 'quay.io/oceanbase/oceanbase-helper:2.4.0')
                 self.assertEqual(container['imagePullPolicy'], 'IfNotPresent')
@@ -236,6 +243,7 @@ class ReleaseContractTests(unittest.TestCase):
             self.assertEqual(values['native']['readiness']['image'], registry + '/example/oceanbase-helper:7.8.9')
             self.assertEqual(values['dashboard']['image'], registry + '/example/oceanbase-dashboard:4.5.6')
             self.assertEqual(values['prerequisites']['image'], registry + '/example/oceanbase-helper:7.8.9')
+            self.assertEqual(values['dashboard']['utilityImage'], values['prerequisites']['image'])
             self.assertEqual(values['dashboard']['inspection']['oceanbaseHelper']['image'], values['prerequisites']['image'])
             self.assertEqual(values['observer']['image'], registry + '/oceanbase/oceanseek:4.6.3.1-22026121814')
             self.assertEqual(values['logService']['image'], registry + '/oceanbase/logservice:1.3.4-32026121814')
