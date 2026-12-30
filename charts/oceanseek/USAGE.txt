@@ -8,16 +8,23 @@ Install from the public Helm repository
 On a fresh Kubernetes 1.33–1.36 cluster with a working local-path StorageClass,
 cluster administrator permissions and access to the release images, run:
 
-  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.2 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
+  helm upgrade --install oceanseek oceanseek --repo https://oceanbase.github.io/ob-operator/ --version 1.0.3 -n oceanseek --create-namespace --wait --wait-for-jobs --timeout 35m
 
 The package registers the CRDs, starts cert-manager, then starts the ob-operator
 subchart in oceanbase-system. Each webhook must be ready before the next stage.
 To use an existing compatible Operator and cert-manager, append
 --skip-crds --set operator.enabled=false (skip-operator=true is also supported).
 
-Upgrading an existing release to chart 1.0.2
+Upgrading an existing release to chart 1.0.3
 --------------------------------------------
-The Dashboard now uses the OceanBase helper for Prometheus volume ownership
+Chart 1.0.3 updates the standalone Helper to 2.4.1 and OBProxy CE to
+4.4.1.0-1. The default Observer and LogService images match chart 1.0.2.
+Expect the Dashboard to restart and OBProxy replicas to roll. Existing SQL
+sessions on a replaced proxy can disconnect. Drain long transactions before
+upgrading and ensure clients can reconnect. Check any explicit image overrides
+before upgrading. Using --reuse-values can retain the previous image tags.
+
+The Dashboard uses the OceanBase helper for Prometheus volume ownership
 and report cleanup. If reusing values from 1.0.0 or 1.0.1, remove any obsolete
 BusyBox digest from dashboard.utilityImage or set it to a compatible mirror.
 
@@ -68,7 +75,7 @@ Default settings:
   sqlService.port: 2883
   obproxy.enabled: true
   obproxy.replicas: 2
-  obproxy.image: quay.io/oceanbase/obproxy-ce:4.3.3.0-5
+  obproxy.image: quay.io/oceanbase/obproxy-ce:4.4.1.0-1
   obproxy.memoryLimit: 1536M
   obproxy.resources.requests: {cpu: "1", memory: 2Gi}
   obproxy.resources.limits: {cpu: "1", memory: 2Gi}
