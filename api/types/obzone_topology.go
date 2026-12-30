@@ -21,6 +21,9 @@ type OBZoneTopology struct {
 	Tolerations  []corev1.Toleration `json:"tolerations,omitempty"`
 	Replica      int                 `json:"replica"`
 
+	// ExcludeSysTenant omits this zone from bootstrap and sys tenant replica placement.
+	ExcludeSysTenant bool `json:"excludeSysTenant,omitempty"`
+
 	K8sCluster       string            `json:"k8sCluster,omitempty"`
 	OBServerTemplate *OBServerTemplate `json:"observer,omitempty"`
 	MonitorTemplate  *MonitorTemplate  `json:"monitor,omitempty"`

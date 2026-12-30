@@ -387,7 +387,7 @@ func (m *OBClusterManager) generateWaitOBZoneStatusFunc(status string, timeoutSe
 			if err != nil {
 				return errors.Wrap(err, "get obcluster failed")
 			}
-			allMatched := true
+			allMatched := len(obcluster.Status.OBZoneStatus) == len(obcluster.Spec.Topology)
 			for _, obzoneStatus := range obcluster.Status.OBZoneStatus {
 				if obzoneStatus.Status != status {
 					m.Logger.V(oceanbaseconst.LogLevelTrace).Info("Zone status still not matched", "zone", obzoneStatus.Zone, "status", status)
