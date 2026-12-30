@@ -135,10 +135,18 @@ class HelmSourceProvenanceTests(unittest.TestCase):
             proxy = resources['Deployment', 'sample', 'sample-obproxy']
             readiness = job['spec']['template']['spec']['containers'][0]
             discovery = proxy['spec']['template']['spec']['initContainers'][0]
-            for utility in (owner, cleaner):
-                self.assertEqual(utility['image'], readiness['image'])
+            proxy_container = next(c for c in proxy['spec']['template']['spec']['containers']
+                                   if c['name'] == 'obproxy')
+            self.assertEqual(proxy_container['image'], 'quay.io/oceanbase/obproxy-ce:4.4.1.0-1')
+            helper = 'quay.io/oceanbase/oceanbase-helper:2.4.1'
+            config = resources['ConfigMap', 'sample', 'sample-dashboard-config']
+            inspection = yaml.safe_load(config['data']['config.yaml'])['inspection']
+            self.assertEqual(inspection['oceanbase-helper']['image'], helper)
+            uninstall = resources['Job', 'sample', 'sample-uninstall']
+            self.assertEqual(uninstall['spec']['template']['spec']['containers'][0]['image'], helper)
+            for container in (owner, cleaner, readiness, discovery):
+                self.assertEqual(container['image'], helper)
             for container in (readiness, discovery):
-                self.assertEqual(container['image'], 'quay.io/oceanbase/oceanbase-helper:2.4.0')
                 self.assertEqual(container['imagePullPolicy'], 'IfNotPresent')
                 self.assertEqual(container['command'], ['/oceanseek-readiness'])
             for flag in ('operator.enabled=false', 'skip-operator=true'):

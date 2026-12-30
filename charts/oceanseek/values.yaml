@@ -11,7 +11,7 @@ native:
   readiness:
     # Shared by the readiness Job and OBProxy discovery init container.
     executable: /oceanseek-readiness
-    image: quay.io/oceanbase/oceanbase-helper:2.4.0
+    image: quay.io/oceanbase/oceanbase-helper:2.4.1
     imagePullPolicy: IfNotPresent
     timeoutSeconds: 1800
     resources:
@@ -34,7 +34,7 @@ sqlService:
 # SQL clients use the same sqlService address with or without OBProxy.
 obproxy:
   enabled: true
-  image: quay.io/oceanbase/obproxy-ce:4.3.3.0-5
+  image: quay.io/oceanbase/obproxy-ce:4.4.1.0-1
   imagePullPolicy: IfNotPresent
   replicas: 2
   # Keep the proxy process budget below its container memory limit.
@@ -51,12 +51,12 @@ dashboard:
   enabled: true
   image: quay.io/oceanbase/oceanbase-dashboard:0.7.0
   # Reuse the release helper for Prometheus volume ownership and report cleanup.
-  utilityImage: quay.io/oceanbase/oceanbase-helper:2.4.0
+  utilityImage: quay.io/oceanbase/oceanbase-helper:2.4.1
   inspection:
     obdiag:
       image: quay.io/oceanbase/obdiag:5.0.2-12026102116
     oceanbaseHelper:
-      image: quay.io/oceanbase/oceanbase-helper:2.4.0
+      image: quay.io/oceanbase/oceanbase-helper:2.4.1
   # Utilities/monitoring can be mirrored using utilityImage, prometheus.image
   # and alertmanager.image. The release image-values file pins all of them,
   # including inspection.obdiag.image and inspection.oceanbaseHelper.image.
@@ -218,7 +218,7 @@ operator:
 
 prerequisites:
   enabled: false
-  image: quay.io/oceanbase/oceanbase-helper:2.4.0
+  image: quay.io/oceanbase/oceanbase-helper:2.4.1
   timeoutSeconds: 1800
 
 # Reuse a compatible shared Operator. Pair with Helm --skip-crds.
